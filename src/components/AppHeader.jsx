@@ -2,8 +2,11 @@ import { publicRuntimeConfig } from "next.config"
 import Image from "next/image"
 import Link from "next/link"
 import { useEffect } from "react"
+import { useAuth } from "@/contexts/AuthContext"
 
 export function AppHeader() {
+    const { user, logout } = useAuth()
+
     useEffect(() => {
         if (typeof window !== 'undefined') {
             const HSThemeAppearance = {
@@ -146,6 +149,14 @@ export function AppHeader() {
                 </div>
                 <div id="navbar-collapse-with-animation" className="hs-collapse hidden overflow-hidden transition-all duration-300 basis-full grow md:block">
                     <div className="flex flex-col gap-y-4 gap-x-0 mt-5 md:flex-row md:items-center md:justify-end md:gap-y-0 md:gap-x-7 md:mt-0 md:pl-7">
+                        {user && (
+                            <>
+                                <span className="font-medium text-violet-800 dark:text-violet-100 dark:md:text-gray-900">{user.id}님</span>
+                                <button type="button" onClick={logout} className="font-medium text-violet-800 md:py-6 dark:text-violet-100 dark:md:text-gray-900">
+                                    로그아웃
+                                </button>
+                            </>
+                        )}
                         <Link href="/about" className={`font-medium text-violet-800 md:py-6 dark:text-violet-100 dark:md:text-gray-900`} aria-current="page">About</Link>
                     </div>
                 </div>
