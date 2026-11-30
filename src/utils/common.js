@@ -1,4 +1,3 @@
-import { publicRuntimeConfig } from 'next.config'
 import { toast } from 'react-hot-toast'
 
 export function extractDomainName(url = '') {
@@ -24,44 +23,55 @@ export function isValidHttpUrl(string) {
     return regexp.test(string)
 }
 
+export function readStoredLinks() {
+    try {
+        const links = JSON.parse(localStorage.getItem('links') || '[]')
+
+        if (!Array.isArray(links)) return []
+
+        return links.filter(link =>
+            link && typeof link.id === 'string' && typeof link.url === 'string' &&
+            (link.title == null || typeof link.title === 'string')
+        )
+    } catch (error) {
+        return []
+    }
+}
+
 export const fetchUrlMetadata = async (url) => {
-    let response;
-
-    let data;
-
-    const jsonlink_api_key = process.env.NEXT_PUBLIC_JSONLINK_API_KEY
+    const href = url.href ?? String(url)
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 10000)
+    let data
 
     try {
-        response = await fetch(
-            publicRuntimeConfig.jsonlink_api_url + `/extract?url=${url}&api_key=${jsonlink_api_key}`
-        )
+        const params = new URLSearchParams({ url: href })
+        const response = await fetch('/api/analyze?' + params, { signal: controller.signal })
 
-        if (!response.ok) {
-            toast.error('Oops! Bad URL.')
-            return false
-        }
+        if (!response.ok) throw new Error('Metadata request failed')
 
-        data = await response.json();
+        data = await response.json()
     } catch (error) {
-        console.log(error);
+        toast.error('Could not load the title. Saving the URL instead.')
+    } finally {
+        clearTimeout(timeout)
     }
 
-    const linksArray = localStorage.getItem('links') ? JSON.parse(localStorage.getItem('links')) : []
-
+    const linksArray = readStoredLinks()
     const linkMetaData = {
-        'id': Math.random().toString(36).substr(2, 8),
-        'title': data?.title ?? url,
-        'url': data?.url ?? url,
-        'timestamp': Math.floor(Date.now() / 1000),
+        id: Math.random().toString(36).slice(2, 10),
+        title: typeof data?.title === 'string' && data.title.trim() ? data.title : href,
+        url: href,
+        timestamp: Math.floor(Date.now() / 1000),
     }
 
-    linksArray.push(linkMetaData)
+    // The request can finish after another save or import added this URL.
+    if (!linksArray.some(link => link.url === href)) {
+        linksArray.push(linkMetaData)
+        localStorage.setItem('links', JSON.stringify(linksArray))
+    }
 
-    localStorage.setItem('links', JSON.stringify(linksArray))
-
-    const links = JSON.parse(localStorage.getItem('links'))
-
-    return links
+    return linksArray
 };
 
 export function copyLink(url) {
