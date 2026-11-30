@@ -9,7 +9,6 @@ const nextConfig = {
     app_creator: '@amit_merchant',
     app_locale: 'en_US',
     app_theme_color: '#CABCFD',
-    jsonlink_api_url: 'https://jsonlink.io/api',
   },
 }
 

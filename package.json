@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@formkit/auto-animate": "^0.8.1",
+    "cheerio": "^1.2.0",
     "eslint-config-next": "^13.5.4",
     "next": "^13.5.4",
     "next-seo": "^5.15.0",
