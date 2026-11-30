@@ -1,4 +1,3 @@
-import { publicRuntimeConfig } from 'next.config'
 import { toast } from 'react-hot-toast'
 
 export function extractDomainName(url = '') {
@@ -24,32 +23,41 @@ export function isValidHttpUrl(string) {
     return regexp.test(string)
 }
 
+export function readStoredLinks() {
+    try {
+        const links = JSON.parse(localStorage.getItem('links') || '[]')
+
+        if (!Array.isArray(links)) return []
+
+        return links.filter(link =>
+            link && typeof link.id === 'string' && typeof link.url === 'string' &&
+            (link.title == null || typeof link.title === 'string')
+        )
+    } catch (error) {
+        return []
+    }
+}
+
 export const fetchUrlMetadata = async (url) => {
     const href = url.href ?? String(url)
-    const apiKey = process.env.NEXT_PUBLIC_JSONLINK_API_KEY
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 10000)
     let data
 
-    if (apiKey) {
-        const controller = new AbortController()
-        const timeout = setTimeout(() => controller.abort(), 10000)
+    try {
+        const params = new URLSearchParams({ url: href })
+        const response = await fetch('/api/analyze?' + params, { signal: controller.signal })
 
-        try {
-            const params = new URLSearchParams({ url: href, api_key: apiKey })
-            const response = await fetch(
-                publicRuntimeConfig.jsonlink_api_url + '/extract?' + params,
-                { signal: controller.signal }
-            )
+        if (!response.ok) throw new Error('Metadata request failed')
 
-            if (!response.ok) throw new Error('Metadata request failed')
-            data = await response.json()
-        } catch (error) {
-            toast.error('Could not load the title. Saving the URL instead.')
-        } finally {
-            clearTimeout(timeout)
-        }
+        data = await response.json()
+    } catch (error) {
+        toast.error('Could not load the title. Saving the URL instead.')
+    } finally {
+        clearTimeout(timeout)
     }
 
-    const linksArray = localStorage.getItem('links') ? JSON.parse(localStorage.getItem('links')) : []
+    const linksArray = readStoredLinks()
     const linkMetaData = {
         id: Math.random().toString(36).slice(2, 10),
         title: typeof data?.title === 'string' && data.title.trim() ? data.title : href,

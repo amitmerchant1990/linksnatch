@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { AppHeader } from '@/components/AppHeader'
 import { Links } from '@/components/Links'
 import { Placeholder } from '@/components/Placeholder'
-import { isValidHttpUrl, fetchUrlMetadata, formatUrl, saveTextAsFile } from '@/utils/common'
+import { isValidHttpUrl, fetchUrlMetadata, formatUrl, saveTextAsFile, readStoredLinks } from '@/utils/common'
 import { toast, Toaster } from 'react-hot-toast'
 import { NextSeo } from 'next-seo'
 import Swal from 'sweetalert2'
@@ -18,12 +18,9 @@ export default function Home() {
   const [hasValidUrl, setHasValidUrl] = useState(false)
   const [showSpinner, setShowSpinner] = useState(false);
 
-  let allLinks = []
-
   useEffect(() => {
     textInput.current.focus()
-    allLinks = localStorage.getItem('links') ? JSON.parse(localStorage.getItem('links')) : []
-    setLinks(allLinks)
+    setLinks(readStoredLinks())
   }, [])
 
   useEffect(() => {
@@ -35,12 +32,12 @@ export default function Home() {
     }
 
     if (url !== '' && !isValidHttpUrl(formattedUrl?.href)) {
-      searchLinks()
+      const query = url.toLowerCase()
+      setLinks(readStoredLinks().filter(link => link.title?.toLowerCase().includes(query)))
     }
 
     if (url === '' || isValidHttpUrl(formattedUrl?.href)) {
-      allLinks = localStorage.getItem('links') ? JSON.parse(localStorage.getItem('links')) : []
-      setLinks(allLinks)
+      setLinks(readStoredLinks())
       textInput.current.focus()
     }
 
@@ -87,7 +84,7 @@ export default function Home() {
   }
   
   function reloadLinks(links) {
-    if (!links)
+    if (!Array.isArray(links))
       return
     
     toast.success('Link saved!')
@@ -113,7 +110,7 @@ export default function Home() {
       },
     }).then((result) => {
       if (result.isConfirmed) {
-        const links = JSON.parse(localStorage.getItem('links'))
+        const links = readStoredLinks()
         const filteredLinks = links.filter(link => link.id !== id)
         localStorage.setItem('links', JSON.stringify(filteredLinks))
         setLinks(filteredLinks)
@@ -122,28 +119,20 @@ export default function Home() {
     })
   }
 
-  function searchLinks() {
-    const links = JSON.parse(localStorage.getItem('links'))
-    const filteredLinks = links?.filter(link => link.title?.toLowerCase().includes(url.toLowerCase())) ?? []
-    setLinks(filteredLinks)
-  }
-
   function checkLinkExists(url) {
-    const links = JSON.parse(localStorage.getItem('links'))
-    const filteredLinks = links?.filter(link => link.url === (url.href ?? String(url))) ?? []
-    return filteredLinks.length > 0
+    return readStoredLinks().some(link => link.url === (url.href ?? String(url)))
   }
 
   function exportBookmarks() {
-    const links = JSON.stringify(JSON.parse(localStorage.getItem('links')))
+    const links = readStoredLinks()
 
-    if (links === "null" || links === "[]") {
+    if (links.length === 0) {
       toast.error('No bookmarks to be exported!')
       return
     }
 
     saveTextAsFile(
-      links, 
+      JSON.stringify(links),
       'linksnatch-bookmarks-' + Math.floor(Date.now() / 1000) + '.json'
     )
   }
@@ -183,7 +172,7 @@ export default function Home() {
         return
       }
 
-      const existingLinks = JSON.parse(localStorage.getItem('links') || '[]')
+      const existingLinks = readStoredLinks()
       if (existingLinks.length > 0) {
         Dialog.fire({
           text: 'Do you want to merge the imported links with your existing links?',
